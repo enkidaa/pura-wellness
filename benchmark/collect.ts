@@ -244,6 +244,8 @@ async function call(p: ProviderConfig, system: string, digest: string, key: stri
     const status = response.status;
 
     if (status === 401 || status === 403) return infra(`auth: HTTP ${status}`, status, null, true, attempt);
+    // Gemini reports a bad key as 400, not 401.
+    if (status === 400 && /API key not valid|API_KEY_INVALID/i.test(body)) return infra("auth: HTTP 400 (API key not valid)", status, null, true, attempt);
 
     if (status === 429) {
       if (/PerDay|per day|daily/i.test(body)) return infra("HTTP 429 (daily quota)", status, "daily", false, attempt);
