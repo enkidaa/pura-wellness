@@ -1,0 +1,30 @@
+{
+  "_note": "USD per 1M tokens. Used only by analysis to turn recorded token counts into an estimated cost; correct a number here and re-run the analysis, no API call needed. 'verified' is true only where the provider's own page states the figure. Aliases such as *-latest move to newer models over time, so a price can drift away from the model that actually answered (see model_version in checkpoint.json).",
+  "retrieved": "2026-10-20",
+  "prices": {
+    "gemini": {
+      "input": 0.075,
+      "output": 0.30,
+      "verified": false,
+      "source": "Estimate carried over from the app's own cost tracking (supabase/functions/focus-del-giorno/index.ts). Not re-checked for the model the gemini-flash-latest alias currently resolves to."
+    },
+    "mistral-small": {
+      "input": 0.10,
+      "output": 0.30,
+      "verified": false,
+      "source": "Earlier estimate used by the first benchmark run. Third-party pages disagree for the current Small (0.10/0.30 vs 0.15/0.60); mistral.ai/pricing links the model card but shows no per-token rate."
+    },
+    "mistral-medium": {
+      "input": 0.40,
+      "output": 2.00,
+      "verified": false,
+      "source": "Older Medium 3 listing. Third-party pages give 1.50/7.50 for the newer Medium 3.5 and none confirm which one mistral-medium-latest points to."
+    },
+    "mistral-large": {
+      "input": 0.50,
+      "output": 1.50,
+      "verified": true,
+      "source": "https://mistral.ai/pricing (FAQ: Mistral Large costs 0.5 per 1M input tokens and 1.5 per 1M output tokens)."
+    }
+  }
+}
