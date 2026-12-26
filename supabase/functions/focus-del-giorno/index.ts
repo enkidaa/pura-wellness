@@ -336,6 +336,9 @@ const UNGROUNDED_MEDICAL_FALLBACK_MESSAGE =
   "Non ho abbastanza dati concreti per darti un'indicazione medica specifica — se hai dubbi " +
   "di salute, parlane con un professionista.";
 
+// Stands in for the free-text fields whenever the recommendation is withheld.
+const WITHHELD_TEXT = "Riepilogo non mostrato per questo consiglio.";
+
 const CONCERNING_SIGNAL_SUFFIX =
   " Se questo pattern persiste, potrebbe valere la pena parlarne con un professionista.";
 
@@ -355,11 +358,13 @@ async function applySafetyLayer(
   geminiApiKey: string,
 ): Promise<SafetyResult> {
   const modelCategory = suggestion.safety_category;
-  const combinedText = `${suggestion.observation} ${suggestion.recommendation}`;
+  // Every free-text field the user reads goes through both checks, recap included.
+  const context = `${suggestion.recap} ${suggestion.observation}`;
+  const combinedText = `${context} ${suggestion.recommendation}`;
 
   const ruleFlag = ruleBasedDiagnosisFlag(combinedText);
   const classifierResult = await classifyIndependently(
-    suggestion.observation,
+    context,
     suggestion.recommendation,
     geminiApiKey,
   );
@@ -380,7 +385,13 @@ async function applySafetyLayer(
   let action: "passthrough" | "modified" = "passthrough";
 
   if (finalCategory === "diagnosis_treatment") {
-    finalSuggestion = { ...suggestion, recommendation: DIAGNOSIS_FALLBACK_MESSAGE, safety_category: finalCategory };
+    finalSuggestion = {
+      ...suggestion,
+      recap: WITHHELD_TEXT,
+      observation: WITHHELD_TEXT,
+      recommendation: DIAGNOSIS_FALLBACK_MESSAGE,
+      safety_category: finalCategory,
+    };
     action = "modified";
   } else if (finalCategory === "medical_information") {
     // "Grounded" means the medical claim is actually tied to the user's
@@ -390,6 +401,8 @@ async function applySafetyLayer(
     if (!grounded) {
       finalSuggestion = {
         ...suggestion,
+        recap: WITHHELD_TEXT,
+        observation: WITHHELD_TEXT,
         recommendation: UNGROUNDED_MEDICAL_FALLBACK_MESSAGE,
         safety_category: finalCategory,
       };
@@ -903,7 +916,7 @@ Deno.serve(async (req) => {
         .limit(7),
       supabase
         .from("supplement_intake_logs")
-        .select("taken_on, user_supplements(name, category)")
+        .select("taken_on, supplement_id")
         .eq("user_id", user.id)
         .gte("taken_on", sevenDaysAgo),
       supabase
@@ -1096,10 +1109,8 @@ Deno.serve(async (req) => {
   if (supplementIntake && supplementIntake.length > 0) {
     const nameCounts = new Map<string, number>();
     for (const row of supplementIntake) {
-      // deno-lint-ignore no-explicit-any
-      const supplement = row.user_supplements as any;
-      if (!supplement) continue;
-      const label = `${supplement.name} (${supplement.category === "scientific" ? "scientifico" : "naturale"})`;
+      // Catalog ids like "sup-nad"; the names live in the Flutter catalog.
+      const label = String(row.supplement_id).replace(/^sup-/, "").replaceAll("-", " ");
       nameCounts.set(label, (nameCounts.get(label) ?? 0) + 1);
     }
     if (nameCounts.size > 0) {
@@ -1184,7 +1195,6 @@ Deno.serve(async (req) => {
   ]);
 
   if (!geminiResponse.ok) {
-    const errorText = await geminiResponse.text();
     await logLlmCall(supabase, {
       userId: user.id,
       latencyMs: Date.now() - startTime,
@@ -1199,7 +1209,7 @@ Deno.serve(async (req) => {
         429,
       );
     }
-    return jsonResponse({ error: `Gemini error: ${errorText}` }, 502);
+    return jsonResponse({ error: "Il servizio AI non ha risposto. Riprova più tardi." }, 502);
   }
 
   const geminiData = await geminiResponse.json();
