@@ -1,0 +1,23 @@
+name: checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.0
+      - run: cp lib/services/supabase_config.example.dart lib/services/supabase_config.dart
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+  safety-layer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+      - run: deno check supabase/functions/focus-del-giorno/index.ts
+      - run: deno test supabase/functions/focus-del-giorno/
